@@ -1,0 +1,58 @@
+Front end ↔ back end linkage (Streamlit app)
+
+Overview
+- Front end: `app.py` (Streamlit) renders the UI, collects inputs, and displays results.
+- Back end: pure Python modules called in‑process:
+  - `model.py` builds and solves the Pyomo MILP.
+  - `templates.py` drafts harsh/soft request text using a simple template (no LLM).
+  - `notify.py` posts results to the GAS Web App (optional email path).
+  - `config.py` loads config from `.env` / `config.local.json` / env vars.
+
+How they connect (no separate server)
+- Streamlit runs everything in a single Python process. There is no REST API between front end and back end; the UI calls Python functions directly.
+- User actions (e.g., pressing buttons) trigger sections of `app.py` to run, which in turn invoke functions from the back‑end modules.
+
+Data flow
+1) Input data
+   - The user uploads a CSV or the app loads `data/sample_invoices.csv`.
+   - Required columns: `invoice_id, money, response_days, team_name`.
+   - A per‑team settings editor provides `forget_time`, `cap_harsh`, `cap_soft`.
+
+2) Optimization (back end)
+   - `app.py` → `build_model(df, params)` in `model.py` builds a Pyomo model.
+   - `app.py` → `solve_model(model, time_limit_sec)` runs the solver (SCIP) and returns:
+     - `selected_df` with columns: `invoice_id, team_name, money, response_days, score, action, selected`.
+     - KPIs and objective value.
+
+3) Front‑end rendering
+   - `selected_df` drives the “Selected” and “All Invoices” tables and KPIs.
+   - A CSV download is produced from `selected_df`.
+
+4) Generate all requests as text (optional, no email)
+   - `app.py` iterates `selected_df[selected]` and calls
+     `templates.render_request(tone=action, team_name, invoice_id, org, money, response_days)`.
+   - A single "Build all_requests.txt" action creates one text file.
+   - Entries are separated by `(----------------)`.
+
+5) Email via GAS (optional)
+   - `app.py` calls `notify.send_requests_via_gas(selected_df, gas_web_app_url, org)`.
+   - `notify.py` builds a JSON payload grouped by team and POSTS to the GAS Web App, including a prebuilt `body` per invoice.
+   - The GAS script (`gas/Code.gs`) uses the provided body or composes one from a simple template and sends via Gmail. This runs on Google’s side, not locally.
+
+Configuration
+- `config.py` loads values in this precedence:
+  1) `.env` (via python‑dotenv)
+  2) `config.local.json` (git‑ignored)
+  3) Environment variables
+  4) Built‑in defaults
+- Keys used in the app: `GAS_WEB_APP_URL`, `ORG_NAME`.
+
+Event triggers in the UI
+- `st.button("Run optimization")` → builds and solves the model → renders results.
+- `st.button("Build Harsh requests ZIP")` / `st.button("Build Soft requests ZIP")` → creates zips with TXT files.
+- `st.button("Send Harsh/Soft requests via GAS")` → sends POST to GAS Web App.
+
+Notes
+- Streamlit reruns the script on interactions; results are computed on demand.
+- There is no persistent server state; outputs are derived from current inputs.
+- SCIP must be installed and discoverable by Pyomo for optimization to run.

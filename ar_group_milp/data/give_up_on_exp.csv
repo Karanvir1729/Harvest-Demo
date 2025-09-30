@@ -1,0 +1,5 @@
+invoice_id,money,response_days,team_name
+INV001,1200,3,Alpha
+INV002,800,1,Alpha
+INV0020,800,1,Karan
+

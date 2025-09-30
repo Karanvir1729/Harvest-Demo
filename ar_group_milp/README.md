@@ -11,12 +11,16 @@ ar_group_milp/
   data/sample_invoices.csv
   requirements.txt
   README.md
+  config.example.json   # Example config (copy to config.local.json)
+  .env.example          # Example env file (copy to .env)
+  gas/Code.gs           # Apps Script to send emails
+  gas/README.md         # Deployment instructions for GAS Web App
 ```
 
 ## Requirements
 
 - Python 3.10+
-- Libraries: `pyomo`, `pandas`, `numpy`, `streamlit`, `matplotlib`
+- Libraries: `pyomo`, `pandas`, `numpy`, `streamlit`, `matplotlib`, `requests`
 - Solver: SCIP only. The app uses SCIP and reports a helpful error if it is not found.
 
 Install Python deps:
@@ -45,6 +49,31 @@ streamlit run app.py
 ```
 
 Then upload a CSV or use the provided sample.
+
+### Email automation via GAS
+
+- After running optimization, the UI includes an "Email Automation (GAS)" section.
+- Deploy the GAS Web App using `gas/Code.gs` (see `gas/README.md`).
+- Paste the Web App URL into the Streamlit input and click "Send Harsh/Soft requests via GAS".
+- The GAS app sends harsh/soft emails using a clear built‑in template (no LLM) to `team_name@gmail.com` for each selected invoice.
+
+### Generate all requests as text (no emails)
+
+- After optimization, click "Build all_requests.txt".
+- The app generates one text file containing every filled request, separated by `(----------------)` lines.
+- Each entry includes invoice details: ID, amount, and target response days.
+
+### Configuration and secrets
+
+- Copy `config.example.json` to `config.local.json` and fill values:
+  - `GAS_WEB_APP_URL`: your deployed GAS Web App URL
+  - `ORG_NAME`: organization name shown in email signature
+- `config.local.json` is git‑ignored. You can also override via env vars:
+  - `GAS_WEB_APP_URL`, `ORG_NAME`
+
+Links
+- GAS Web App deploy instructions (to get the Web App URL): https://developers.google.com/apps-script/concepts/web-apps
+- Gmail sending uses your Google account permissions; first run will prompt authorization in GAS.
 
 ### Quick start script
 
